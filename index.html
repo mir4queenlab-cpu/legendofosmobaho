@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate Boss Spawn Tracker</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            margin: 20px;
+            background-color: #f4f4f9;
+            color: #333;
+        }
+        h1 { text-align: center; color: #444; }
+        #current-time-display {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #17a2b8;
+            margin-bottom: 20px;
+            padding: 10px;
+            border-bottom: 3px solid #17a2b8;
+            text-align: center;
+        }
+        .respawn-config-wrapper {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            background-color: #ffffe0;
+        }
+        .respawn-config-item {
+            display: flex;
+            flex-direction: column;
+        }
+        .respawn-config-item label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 0.85em;
+        }
+        .respawn-time-input {
+            padding: 5px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            width: 80px;
+        }
+        .server-group {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #fff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        .server-group h2 {
+            border-bottom: 2px solid #5cb85c;
+            padding-bottom: 8px;
+            margin-top: 0;
+            color: #5cb85c;
+        }
+        .floor-container {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .floor-box {
+            border: 2px solid #ccc;
+            padding: 12px;
+            width: 210px;
+            text-align: center;
+            border-radius: 6px;
+            background-color: #f9f9f9;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .floor-box h3 { margin: 0 0 10px 0; font-size: 18px; color: #333; }
+        .timer-info { font-size: 13px; min-height: 80px; }
+        .timer-info p { margin: 4px 0; font-weight: bold; color: #666; }
+        .next-spawn-time { display: block; font-size: 14px; color: #d9534f; font-weight: bold; }
+        .countdown-time { display: block; font-size: 1.1em; font-weight: bold; color: #007bff; margin-top: 5px; }
+        .overdue { color: #ff9800 !important; }
+        .button-group { display: flex; gap: 5px; margin-top: 10px; }
+        .button-group button { flex: 1; padding: 8px 0; cursor: pointer; border-radius: 4px; border: none; font-weight: bold; transition: 0.2s; }
+        .record-button { background-color: #5cb85c; color: white; }
+        .record-button:hover { background-color: #4cae4c; }
+        .edit-button { background-color: #f0ad4e; color: white; }
+        .edit-button:hover { background-color: #ec971f; }
+        
+        /* Modal Styles */
+        .modal { display: none; position: fixed; z-index: 10; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+        .modal-content { background-color: white; margin: 10% auto; padding: 20px; border-radius: 8px; width: 300px; text-align: center; }
+        .modal-content input { width: 90%; margin: 15px 0; padding: 8px; }
+        .close-button { float: right; cursor: pointer; font-size: 20px; }
+    </style>
+</head>
+<body>
+
+    <h1>Boss Timer Tracker</h1>
+    <div id="current-time-display">Loading System Time...</div>
+
+    <div class="respawn-config-wrapper">
+        <div class="respawn-config-item">
+            <label>CH 1 (Mins):</label>
+            <input type="number" id="ch1-config" min="1" class="respawn-time-input" onchange="saveConfig('ch1')">
+        </div>
+        <div class="respawn-config-item">
+            <label>CH 2 (Mins):</label>
+            <input type="number" id="ch2-config" min="1" class="respawn-time-input" onchange="saveConfig('ch2')">
+        </div>
+        <div class="respawn-config-item">
+            <label>INTER (Hours):</label>
+            <input type="number" id="inter-config" min="1" class="respawn-time-input" onchange="saveConfig('inter')">
+        </div>
+        <div class="respawn-config-item">
+            <label>NORMAL (Hours):</label>
+            <input type="number" id="normal-config" min="1" class="respawn-time-input" onchange="saveConfig('normal')">
+        </div>
+    </div>
+
+    <div class="server-group">
+        <h2>CHANNEL 1</h2>
+        <div class="floor-container" id="ch1-container"></div>
+    </div>
+
+    <div class="server-group">
+        <h2>CHANNEL 2</h2>
+        <div class="floor-container" id="ch2-container"></div>
+    </div>
+
+    <div class="server-group">
+        <h2>INTER SERVER</h2>
+        <div class="floor-container" id="inter-container"></div>
+    </div>
+
+    <div class="server-group">
+        <h2>NORMAL SERVER</h2>
+        <div class="floor-container" id="normal-container"></div>
+    </div>
+
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" onclick="closeModal()">&times;</span>
+            <h3 id="modal-title">Edit Time</h3>
+            <input type="datetime-local" id="edit-input">
+            <button class="record-button" style="width:100%" onclick="submitEdit()">SAVE</button>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+<script>
+    // --- CONFIGURATION ---
+    // PASTE YOUR FIREBASE CONFIG HERE
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+        databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_PROJECT_ID.appspot.com",
+        messagingSenderId: "...",
+        appId: "..."
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const bossNames = { 1: "1st Boss", 2: "2nd Boss", 3: "3rd Boss", 4: "4th Boss", 5: "5th Boss" };
+    const servers = {
+        'ch1':    { floors: [1,2,3,4], default: 50, unit: 'm', container: 'ch1-container', configId: 'ch1-config' },
+        'ch2':    { floors: [1,2,3,4], default: 50, unit: 'm', container: 'ch2-container', configId: 'ch2-config' },
+        'inter':  { floors: [1,2,3,4,5], default: 2, unit: 'h', container: 'inter-container', configId: 'inter-config' },
+        'normal': { floors: [1,2,3,4,5], default: 8, unit: 'h', container: 'normal-container', configId: 'normal-config' }
+    };
+
+    let activeEdit = { key: null, f: null };
+    let liveData = {}; // Stores latest data from DB
+
+    // --- DATABASE SYNC ---
+    // This listens for any change in the DB and updates the UI automatically
+    db.ref('bossTracker').on('value', (snapshot) => {
+        liveData = snapshot.val() || {};
+        
+        // Update Config Inputs if they exist in DB
+        if (liveData.configs) {
+            Object.keys(servers).forEach(key => {
+                if (liveData.configs[key]) {
+                    document.getElementById(servers[key].configId).value = liveData.configs[key];
+                }
+            });
+        }
+        updateUIValues();
+    });
+
+    function saveConfig(key) {
+        const val = document.getElementById(servers[key].configId).value;
+        db.ref(`bossTracker/configs/${key}`).set(val);
+    }
+
+    function record(key, f) {
+        db.ref(`bossTracker/kills/${key}-${f}`).set(Date.now());
+    }
+
+    function submitEdit() {
+        const val = document.getElementById('edit-input').value;
+        if (val && activeEdit.key) {
+            const timestamp = new Date(val).getTime();
+            db.ref(`bossTracker/kills/${activeEdit.key}-${activeEdit.f}`).set(timestamp);
+            closeModal();
+        }
+    }
+
+    // --- UI LOGIC ---
+    function formatTime(date) {
+        if (!date) return 'N/A';
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + 
+               ' (' + date.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ')';
+    }
+
+    function formatDuration(ms) {
+        const totalSec = Math.floor(Math.abs(ms) / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function createUI() {
+        Object.keys(servers).forEach(key => {
+            const s = servers[key];
+            document.getElementById(s.container).innerHTML = s.floors.map(f => {
+                const id = `${key}-${f}`;
+                const label = (key.startsWith('ch')) ? bossNames[f] : `${f}F`;
+                return `
+                    <div class="floor-box">
+                        <h3>${key.toUpperCase()} - ${label}</h3>
+                        <div class="timer-info">
+                            <p>Last Kill: <span id="last-${id}">N/A</span></p>
+                            <p>Next Spawn: <span id="next-${id}" class="next-spawn-time">N/A</span></p>
+                            <strong id="count-${id}" class="countdown-time">--:--:--</strong>
+                        </div>
+                        <div class="button-group">
+                            <button class="record-button" onclick="record('${key}', ${f})">RECORD</button>
+                            <button class="edit-button" onclick="openEdit('${key}', ${f})">EDIT</button>
+                        </div>
+                    </div>`;
+            }).join('');
+        });
+    }
+
+    function updateUIValues() {
+        const killData = liveData.kills || {};
+        
+        Object.keys(servers).forEach(key => {
+            const s = servers[key];
+            const intervalMs = parseFloat(document.getElementById(s.configId).value) * (s.unit === 'h' ? 3600000 : 60000);
+            
+            s.floors.forEach(f => {
+                const id = `${key}-${f}`;
+                const lastKill = killData[id];
+                const lastEl = document.getElementById(`last-${id}`);
+                const nextEl = document.getElementById(`next-${id}`);
+                const countEl = document.getElementById(`count-${id}`);
+
+                if (lastKill && lastEl) {
+                    const lastDate = new Date(parseInt(lastKill));
+                    const nextDate = new Date(lastDate.getTime() + intervalMs);
+                    const diff = nextDate - Date.now();
+
+                    lastEl.textContent = formatTime(lastDate);
+                    nextEl.textContent = formatTime(nextDate);
+                    
+                    if (diff <= 0) {
+                        countEl.textContent = "OVERDUE: +" + formatDuration(diff);
+                        countEl.className = "countdown-time overdue";
+                    } else {
+                        countEl.textContent = formatDuration(diff);
+                        countEl.className = "countdown-time" + (diff < 600000 ? " overdue" : "");
+                    }
+                }
+            });
+        });
+    }
+
+    function openEdit(key, f) {
+        activeEdit = { key, f };
+        const id = `${key}-${f}`;
+        const saved = (liveData.kills && liveData.kills[id]) ? liveData.kills[id] : Date.now();
+        const date = new Date(parseInt(saved));
+        const offset = date.getTimezoneOffset() * 60000;
+        document.getElementById('edit-input').value = new Date(date - offset).toISOString().slice(0, 16);
+        document.getElementById('modal-title').textContent = `Edit ${key.toUpperCase()} - ${f}`;
+        document.getElementById('editModal').style.display = 'block';
+    }
+
+    function closeModal() { document.getElementById('editModal').style.display = 'none'; }
+
+    window.onclick = (e) => { if(e.target.className === 'modal') closeModal(); };
+    
+    document.addEventListener('DOMContentLoaded', () => {
+        createUI();
+        setInterval(() => {
+            updateUIValues();
+            const now = new Date();
+            document.getElementById('current-time-display').textContent = `System Time: ${now.toLocaleTimeString()} - ${now.toLocaleDateString()}`;
+        }, 1000);
+    });
+</script>
+</body>
+</html>
